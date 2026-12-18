@@ -1,8 +1,8 @@
 export const TRACKS = [
- {name:"Пионы",emoji:"🌷",color:"#e7768d",light:"#fae5eb",nums:[2,3,4,5,7,9,11,12]},
- {name:"Солнце",emoji:"🌼",color:"#e8ae48",light:"#fff0cb",nums:[2,4,5,6,7,8,10,12]},
- {name:"Листья",emoji:"🌿",color:"#60a888",light:"#dcefe5",nums:[12,10,9,8,6,5,3,2]},
- {name:"Лаванда",emoji:"🪻",color:"#8b82cc",light:"#ebe7fa",nums:[12,11,9,8,7,5,4,2]}
+ {name:"Клубника",emoji:"🍓",color:"#f26c78",light:"#ffe2e5",nums:[2,3,4,5,7,9,11,12]},
+ {name:"Зёрна",emoji:"🌾",color:"#f4be49",light:"#fff1c8",nums:[2,4,5,6,7,8,10,12]},
+ {name:"Травка",emoji:"🌱",color:"#73c66b",light:"#e2f7da",nums:[12,10,9,8,6,5,3,2]},
+ {name:"Вода",emoji:"💧",color:"#59b9ed",light:"#ddf3ff",nums:[12,11,9,8,7,5,4,2]}
 ] as const;
 export const MAX_ROUNDS=14;
 export const MAX_PLAYERS=6;
@@ -30,7 +30,7 @@ export function applyMove(g:Game,id:string,m:Move):Game{
  if(!p||p.acted||x.status!=="active")throw new Error("Ход недоступен.");
  if(m!==null){if(!legal(x,p,m.track,m.index))throw new Error("Эта клетка недоступна.");p.board[m.track].push(m.index)}
  p.acted=true;
- x.last=m? p.name+" посадил цветок":p.name+" пропустил ход";
+ x.last=m? p.name+" накормил своего чутика":p.name+" пропустил ход";
  if(x.players.every(p=>p.acted)){if(x.round===MAX_ROUNDS){x.status="finished";x.last="Партия завершена"}else{x.round++;x.dice=roll();x.players.forEach(p=>p.acted=false);x.last="Новый бросок"}}
  return x;
 }

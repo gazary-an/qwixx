@@ -2,10 +2,10 @@ import * as legacy from "./legacy-game";
 const ascending=Array.from({length:11},(_,i)=>i+2);
 const descending=[...ascending].reverse();
 export const TRACKS=[
- {name:"Пионы",emoji:"🌷",color:"#dc5260",light:"#fae1e4",nums:ascending},
- {name:"Солнце",emoji:"🌼",color:"#e9bc3d",light:"#fff1c4",nums:ascending},
- {name:"Листья",emoji:"🌿",color:"#489b6b",light:"#dcefe3",nums:descending},
- {name:"Васильки",emoji:"🪻",color:"#598bc8",light:"#e0ebfc",nums:descending}
+ {name:"Клубника",emoji:"🍓",color:"#f26c78",light:"#ffe2e5",nums:ascending},
+ {name:"Зёрна",emoji:"🌾",color:"#f4be49",light:"#fff1c8",nums:ascending},
+ {name:"Травка",emoji:"🌱",color:"#73c66b",light:"#e2f7da",nums:descending},
+ {name:"Вода",emoji:"💧",color:"#59b9ed",light:"#ddf3ff",nums:descending}
 ] as const;
 export const MAX_ROUNDS=14, MAX_PLAYERS=6, MAX_PENALTIES=4;
 export type Phase="roll"|"white"|"color";

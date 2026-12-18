@@ -47,3 +47,12 @@ while(sim.status==="active"&&steps++<150){
 }
 assert.equal(sim.status,"finished");assert.ok(steps<150);
 console.log("Bot game, automatic turns, permanent dice removal passed.");
+
+import {chutikGrowth,CHUTIK_GROWTH_TARGET} from "../lib/chutik";
+assert.equal(chutikGrowth([[],[],[],[]]).stage,0);
+assert.equal(chutikGrowth([[0,1],[2,3],[],[]]).stage,1);
+assert.equal(chutikGrowth([[0,1,2,3,4],[0,1,2,3],[],[]]).stage,2);
+assert.equal(chutikGrowth([Array.from({length:11},(_,i)=>i),[0,1,2,3],[],[]]).progress,1);
+assert.equal(chutikGrowth([Array(CHUTIK_GROWTH_TARGET+1).fill(0),[],[],[]]).scale,1);
+assert.equal(chutikGrowth([[0,1],[],[],[]]).portions,2);
+console.log("Chutik growth stages and portions passed.");

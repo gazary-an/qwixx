@@ -52,7 +52,7 @@ async function dashboard(me:User){
 }
 async function error(e:unknown){
  if(e instanceof ApiError)return json({error:e.message},e.status);
- console.error("dice garden",e instanceof Error?e.message:"unknown error");
+ console.error("chutik",e instanceof Error?e.message:"unknown error");
  return json({error:"Не удалось выполнить действие. Попробуйте ещё раз."},500);
 }
 export async function GET(req:Request){
