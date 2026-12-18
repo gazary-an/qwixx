@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797588430485,
+      "tag": "0000_sloppy_siren",
+      "breakpoints": true
+    }
+  ]
+}
