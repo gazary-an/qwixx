@@ -15,7 +15,25 @@ export type Move=legacy.Move;
 export function player(id:string,name:string,version?:2|3):Player{
  return version?{...legacy.player(id,name),version:2,locked:[false,false,false,false],penalties:0,whiteDone:false,whiteMarked:false}:legacy.player(id,name);
 }
-export function tracks(g:Game){return g.version?TRACKS:legacy.TRACKS}
+// All rendered boards always use the complete 2–12 or 12–2 sequence.
+export function tracks(_g:Game){return TRACKS}
+/** Upgrade unfinished v1 matches by translating historical cell indices via their actual numbers.
+ * Historical completed matches retain their original score calculation. The interrupted old roll
+ * is discarded because its simultaneous-turn rules did not have white and color phases. */
+export function upgradeLegacyGame(g:Game):Game{
+ if(g.version||g.status==="finished")return g;
+ const version=g.status==="waiting"?2:3;
+ const players:Player[]=g.players.map(p=>{
+  const fresh=player(p.id,p.name,version);
+  const board=p.board.map((marks,track)=>marks.map(index=>TRACKS[track].nums.indexOf(legacy.TRACKS[track].nums[index])).filter(index=>index>=0));
+  return {...fresh,board,locked:board.map(marks=>marks.length>=5&&marks.includes(10))};
+ });
+ if(g.mode==="solo"&&version===3&&!players.some(p=>p.bot))players.push({...player("bot:"+g.code,"Бот",3),bot:true});
+ const closed=Array.from({length:4},(_,track)=>players.some(p=>!!p.locked?.[track]));
+ const upgraded:Game={...g,version,players,phase:"roll",activeIndex:0,dice:[],last:"Поле обновлено: все числа от 2 до 12",...(version===3?{closed}:{})};
+ if(version===3&&closed.every(Boolean)){upgraded.status="finished";upgraded.last="Все дорожки закрыты";}
+ return upgraded;
+}
 export function makeGame(code:string,id:string,name:string,mode:"solo"|"online",version:2|3=3):Game{
  const players=[player(id,name,version)];
  if(version===3&&mode==="solo")players.push({...player("bot:"+code,"Бот",3),bot:true});
@@ -123,4 +141,13 @@ export function advanceBot(g:Game):Game{
  if(!botCanAct(g))return g;
  const bot=g.players.find(p=>p.bot)!;
  return g.phase==="roll"?throwDice(g,bot.id):applyMove(g,bot.id,botChoice(g,bot));
+}
+
+/** Commit the human white choice and the bot's white choice atomically in a duel.
+ * In the human's own turn the returned state is already the distinct color phase,
+ * without waiting for a separate browser timer or accidentally advancing the turn. */
+export function applyHumanMove(g:Game,id:string,move:Move):Game{
+ const next=applyMove(g,id,move);
+ if(next.version===3&&next.mode==="solo"&&next.phase==="white"&&botCanAct(next))return advanceBot(next);
+ return next;
 }

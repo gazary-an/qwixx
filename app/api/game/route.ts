@@ -1,6 +1,6 @@
 import {env} from "cloudflare:workers";
 import {getChatGPTUser} from "../../chatgpt-auth";
-import {applyMove, makeGame, start, player, score, throwDice, botCanAct, advanceBot, MAX_PLAYERS, type Game} from "../../../lib/game";
+import {applyHumanMove, makeGame, start, player, score, throwDice, botCanAct, advanceBot, upgradeLegacyGame, MAX_PLAYERS, type Game} from "../../../lib/game";
 export const dynamic="force-dynamic";
 type User={id:string,name:string,handle:string};
 type Room={code:string,host:string,state:string,revision:number,updated:number};
@@ -25,7 +25,7 @@ function cleanCode(v:unknown){return String(v||"").trim().toUpperCase().slice(0,
 async function room(code:unknown){
  const r=await db().prepare("SELECT * FROM rooms WHERE code=?").bind(cleanCode(code)).first<Room>();
  if(!r)throw new ApiError("Партия не найдена.",404);
- return {r,g:JSON.parse(r.state) as Game};
+ return {r,g:upgradeLegacyGame(JSON.parse(r.state) as Game)};
 }
 async function save(r:Room,g:Game){
  const q=await db().prepare("UPDATE rooms SET state=?,revision=revision+1,updated=? WHERE code=? AND revision=?").bind(JSON.stringify(g),now(),r.code,r.revision).run();
@@ -41,7 +41,7 @@ async function dashboard(me:User){
  ]);
  let played=0,wins=0,total=0,best=0,solo=0,online=0,botWins=0,botPlayed=0;const recent:any[]=[];const active:any[]=[];
  for(const r of rs.results){
-  const g=JSON.parse(r.state) as Game;const p=g.players.find(p=>p.id===me.id);if(!p)continue;
+  const g=upgradeLegacyGame(JSON.parse(r.state) as Game);const p=g.players.find(p=>p.id===me.id);if(!p)continue;
   if(g.status==="finished"){
    const points=score(p),withBot=g.players.some(p=>p.bot),won=(g.mode==="online"||withBot)&&points===Math.max(...g.players.map(score));
    played++;total+=points;best=played===1?points:Math.max(best,points);if(g.mode==="solo"){solo++;if(withBot){botPlayed++;if(won)botWins++}}else {online++;if(won)wins++}
@@ -143,7 +143,7 @@ export async function POST(req:Request){
    if(g.version&&body.phase!==g.phase)throw new ApiError("Этап хода уже изменился.",409);
    if(Number(body.round)!==g.round)throw new ApiError("Раунд уже изменился.",409);
    const m=body.move===null?null:{track:Number(body.move?.track),index:Number(body.move?.index)};
-   return json(await save(r,applyMove(g,me.id,m)));
+   return json(await save(r,applyHumanMove(g,me.id,m)));
   }
   if(action==="leave"){
    if(g.status==="finished")throw new ApiError("Партия завершена.");

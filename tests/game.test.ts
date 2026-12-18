@@ -56,3 +56,43 @@ assert.equal(chutikGrowth([Array.from({length:11},(_,i)=>i),[0,1,2,3],[],[]]).pr
 assert.equal(chutikGrowth([Array(CHUTIK_GROWTH_TARGET+1).fill(0),[],[],[]]).scale,1);
 assert.equal(chutikGrowth([[0,1],[],[],[]]).portions,2);
 console.log("Chutik growth stages and portions passed.");
+
+import * as legacy from "../lib/legacy-game";
+import {tracks,upgradeLegacyGame} from "../lib/game";
+const fullAscending=[2,3,4,5,6,7,8,9,10,11,12];
+const fullDescending=[...fullAscending].reverse();
+for(const game of [makeGame("FULL3","a","Anna","solo",3),makeGame("FULL2","a","Anna","solo",2),legacy.makeGame("OLD","a","Anna","solo")]){
+ assert.deepEqual(tracks(game).map(t=>t.nums),[fullAscending,fullAscending,fullDescending,fullDescending]);
+ assert.ok(tracks(game).every(t=>t.nums.length+1===12));
+}
+const old=legacy.makeGame("MIGRATE","a","Anna","solo");
+old.players[0].board=[[0,3,5],[0,2,7],[1,4],[0,3,7]];
+const migrated=upgradeLegacyGame(old);
+assert.equal(migrated.version,3);assert.equal(migrated.phase,"roll");assert.equal(migrated.players.length,2);assert.equal(migrated.players[1].bot,true);
+for(let i=0;i<4;i++)assert.deepEqual(migrated.players[0].board[i].map(j=>tracks(migrated)[i].nums[j]),old.players[0].board[i].map(j=>legacy.TRACKS[i].nums[j]));
+assert.equal(migrated.players[0].locked?.[1],false); // legacy last number reached but lock threshold not met
+const finishedLegacy={...old,status:"finished" as const};assert.equal(upgradeLegacyGame(finishedLegacy),finishedLegacy);
+const waitingLegacy=legacy.makeGame("WAITING","a","Anna","online");assert.equal(upgradeLegacyGame(waitingLegacy).version,2);
+console.log("Full 11-number tracks + lock and saved-board migration passed.");
+
+import {applyHumanMove,canAct} from "../lib/game";
+let humanTurn=throwDice(makeGame("2STEPS","a","Anna","solo"),"a");
+humanTurn.dice=[2,3,1,4,5,6];
+assert.equal(legal(humanTurn,humanTurn.players[0],0,3),true); // white 5
+humanTurn=applyHumanMove(humanTurn,"a",{track:0,index:3});
+assert.equal(humanTurn.phase,"color");assert.equal(activePlayer(humanTurn).id,"a");
+assert.equal(canAct(humanTurn,humanTurn.players[0]),true);assert.equal(canAct(humanTurn,humanTurn.players[1]),false);
+assert.equal(legal(humanTurn,humanTurn.players[0],1,4),true); // white 2 + yellow 4 = 6
+humanTurn=applyHumanMove(humanTurn,"a",{track:1,index:4});
+assert.deepEqual(humanTurn.players[0].board,[[3],[4],[],[]]);assert.equal(humanTurn.players[0].penalties,0);
+assert.equal(activePlayer(humanTurn).bot,true);
+humanTurn=advanceBot(humanTurn);humanTurn.dice=[2,3,1,4,5,6];
+assert.equal(humanTurn.phase,"white");assert.equal(legal(humanTurn,humanTurn.players[0],2,7),true); // passive white 5
+humanTurn=applyHumanMove(humanTurn,"a",{track:2,index:7});
+assert.equal(humanTurn.phase,"color");assert.equal(canAct(humanTurn,humanTurn.players[0]),false);assert.equal(canAct(humanTurn,humanTurn.players[1]),true);
+assert.throws(()=>applyHumanMove(humanTurn,"a",null));assert.equal(humanTurn.players[0].penalties,0);
+humanTurn=advanceBot(humanTurn);assert.equal(activePlayer(humanTurn).id,"a");
+let skipWhite=throwDice(makeGame("SKIPWHITE","a","Anna","solo"),"a");skipWhite.dice=[2,3,1,4,5,6];
+skipWhite=applyHumanMove(skipWhite,"a",null);assert.equal(skipWhite.phase,"color");assert.equal(skipWhite.players[0].penalties,0);
+skipWhite=applyHumanMove(skipWhite,"a",{track:1,index:4});assert.equal(skipWhite.players[0].penalties,0);
+console.log("Bot duel: active human gets two independent phases; passive human gets exactly one.");
