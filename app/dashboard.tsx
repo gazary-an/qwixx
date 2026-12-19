@@ -21,7 +21,7 @@ async function request(params?:string,body?:object){
  const j=await res.json() as any;if(!res.ok){const e=new Error(j.error||"Ошибка соединения.") as Error&{status:number};e.status=res.status;throw e}return j;
 }
 function time(ts:number){return new Date(ts).toLocaleDateString("ru-RU",{day:"numeric",month:"short",year:"numeric"})}
-export default function Dashboard({signedIn,signIn,signOut}:{signedIn:boolean,signIn:string,signOut:string}){
+export default function Dashboard({signedIn,signIn,signOut,authProvider="ChatGPT"}:{signedIn:boolean,signIn:string,signOut:string,authProvider?:"Google"|"ChatGPT"}){
  const [tab,setTab]=useState<Tab>("home"),[data,setData]=useState<Data|null>(null),[game,setGame]=useState<Game|null>(null),[rev,setRev]=useState(-1),[selected,setSelected]=useState<Move>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[search,setSearch]=useState(""),[people,setPeople]=useState<Friend[]>([]),[searched,setSearched]=useState(false),[nickname,setNickname]=useState(""),[loginHref,setLoginHref]=useState(signIn),[showRules,setShowRules]=useState(false);
  const revision=useRef(-1),roundRef=useRef(0),phaseRef=useRef<string|undefined>(undefined),codeRef=useRef(""),noticeTimeout=useRef<ReturnType<typeof setTimeout>|null>(null);
  const notify=(s:string)=>{setNotice(s);if(noticeTimeout.current)clearTimeout(noticeTimeout.current);noticeTimeout.current=setTimeout(()=>setNotice(""),4000)};
@@ -34,7 +34,7 @@ export default function Dashboard({signedIn,signIn,signOut}:{signedIn:boolean,si
  },[]);
  const openGame=(result:{game:Game,revision:number})=>{codeRef.current=result.game.code;acceptGame(result,true);setTab("home");setError("");window.history.replaceState(null,"","/?match="+result.game.code)};
  const closeGame=()=>{codeRef.current="";revision.current=-1;setGame(null);setRev(-1);setSelected(null);setError("");window.history.replaceState(null,"","/");load()};
- useEffect(()=>{const params=new URLSearchParams(location.search);const c=params.get("match")||params.get("room");if(c){setLoginHref("/signin-with-chatgpt?return_to="+encodeURIComponent("/?match="+c));if(signedIn){request("room="+encodeURIComponent(c)).then(r=>{codeRef.current=r.game.code;acceptGame(r,true)}).catch(()=>{})}}},[signedIn,acceptGame]);
+ useEffect(()=>{const params=new URLSearchParams(location.search);const c=params.get("match")||params.get("room");if(c){setLoginHref(signIn.split("?")[0]+"?return_to="+encodeURIComponent("/?match="+c));if(signedIn){request("room="+encodeURIComponent(c)).then(r=>{codeRef.current=r.game.code;acceptGame(r,true)}).catch(()=>{})}}},[signedIn,acceptGame]);
  useEffect(()=>{load();if(!signedIn)return;const t=setInterval(load,5000);return()=>clearInterval(t)},[load,signedIn]);
  useEffect(()=>{if(!game||game.status==="finished")return;const code=game.code;const t=setInterval(()=>{request("room="+code).then(r=>acceptGame(r)).catch(e=>{if([403,404].includes((e as any).status)){codeRef.current="";setGame(null);window.history.replaceState(null,"","/");setError("Приглашение отклонено или партия больше недоступна.");load()}})},1800);return()=>clearInterval(t)},[game?.code,game?.status,acceptGame,load]);
  useEffect(()=>{if(game?.status==="finished")load()},[game?.status,load]);
@@ -62,8 +62,8 @@ export default function Dashboard({signedIn,signIn,signOut}:{signedIn:boolean,si
  const me=data?.me;
  const current=game?.players.find(p=>p.id===me?.id);
  const stats=data?.stats;
- const loginButton=<a className="btn dark" href={loginHref} target="_top">Войти через ChatGPT <span className="sign-icon">◎</span></a>;
- const authCard=<div className="card empty"><span className="empty-symbol">◎</span><h2>Войдите, чтобы играть</h2><p>Создайте профиль, сохраняйте результаты и приглашайте друзей. Можно использовать аккаунт ChatGPT, связанный с Google.</p>{loginButton}</div>;
+ const loginButton=<a className="btn dark" href={loginHref} target="_top">Войти через {authProvider} <span className="sign-icon">◎</span></a>;
+ const authCard=<div className="card empty"><span className="empty-symbol">◎</span><h2>Войдите, чтобы играть</h2><p>Создайте профиль, сохраняйте результаты и приглашайте друзей. {authProvider==="Google"?"Войти можно с помощью Google-аккаунта.":"Можно использовать аккаунт ChatGPT, связанный с Google."}</p>{loginButton}</div>;
  if(game?.status==="active"&&current)return <PlayScreen game={game} current={current} selected={selected} setSelected={setSelected} busy={busy} error={error} clearError={()=>setError("")} onAction={action} onBack={closeGame} rules={showRules} setRules={setShowRules}/>;
  const invitationList=signedIn&&data?.invites.length? <section className="card invite-card"><h2>Приглашения <Badge>{data.invites.length}</Badge></h2>{data.invites.map(i=><div className="listline" key={i.room}><Avatar name={i.sender}/><div className="grow"><b>{i.sender}</b><span>Приглашает сыграть</span></div><button className="btn small-btn dark" disabled={busy} onClick={()=>join(i.room)}>Играть</button><button className="icon-btn" aria-label="Отклонить" onClick={()=>run(async()=>{await request("",{action:"dismiss",code:i.room});load()})}>×</button></div>)}</section>:null;
  const showHome=tab==="home"&&!game;

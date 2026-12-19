@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chutixx",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chutixx-db",
+      "database_id": "b0f82ae8-7a23-44d8-92d9-7e97b4590cf9",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

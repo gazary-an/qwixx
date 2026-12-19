@@ -43,3 +43,7 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Cloudflare Vite generated deployment pointers
+/.wrangler/
+/.cloudflare/

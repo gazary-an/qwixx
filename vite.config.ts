@@ -10,6 +10,9 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
 
 const { d1, r2 } = hostingConfig;
+// The exported GitHub project has no Sites project_id. Never accept raw
+// ChatGPT identity headers on an independently deployed Worker.
+const standalone = process.env.CHUTIXX_CLOUDFLARE === "1" || !("project_id" in hostingConfig);
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
@@ -44,6 +47,7 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    define: { __CHUTIXX_STANDALONE__: JSON.stringify(standalone) },
     server: {
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
@@ -54,12 +58,11 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
-      sites({ mockAuth: !managedLinux }),
-      connectorPreview(),
+      ...(!standalone ? [sites({ mockAuth: !managedLinux }), connectorPreview()] : []),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
-        config: {
+        ...(!standalone ? {config: {
           ...localBindingConfig,
           ...(command === "serve"
             ? {
@@ -72,8 +75,8 @@ export default defineConfig(async ({ command }) => {
                 ],
               }
             : {}),
-        },
-        ...(command === "serve"
+        }} : {}),
+        ...(!standalone && command === "serve"
           ? {
               auxiliaryWorkers: [
                 {

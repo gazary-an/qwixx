@@ -18,6 +18,31 @@
 - `lib/game.ts` — правила, очки и бот; `lib/legacy-game.ts` — обратная совместимость.
 - `db/` — схема БД; `tests/game.test.ts` — тесты игровой логики.
 
+## Самостоятельное размещение в Cloudflare Workers
+
+Репозиторий настроен на независимый Worker `chutixx` и D1 `chutixx-db`. Идентификатор D1 указан в `wrangler.jsonc` (это не секрет). Сборка из репозитория без `.openai/hosting.json` `project_id` использует самостоятельную Google-авторизацию; существующая публикация ChatGPT Sites использует свою авторизацию отдельно.
+
+В Cloudflare Workers & Pages подключите репозиторий `gazary-an/qwixx`, ветку `main`, со следующими настройками:
+
+- Project name: `chutixx`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy --config dist/server/wrangler.json`
+- Preview command: `npx wrangler preview --config dist/server/wrangler.json`
+
+Используйте Node.js 22.13+ (в репозитории `.node-version`). Конфигурация Cloudflare Vite плагина создаёт `dist/server/wrangler.json`; развёртывайте именно результат сборки.
+
+После первого развёртывания возьмите HTTPS-адрес Worker (`https://chutixx.<ваш-поддомен>.workers.dev`). В Google Cloud Console создайте OAuth Client ID для Web application. Добавьте точный Authorized redirect URI: `https://chutixx.<ваш-поддомен>.workers.dev/auth/google/callback`. Для приложения в режиме Testing добавьте нужных пользователей в Test users. Для общего доступа настройте статус публикации согласно требованиям Google.
+
+В Cloudflare Worker → Settings → Variables and Secrets добавьте **runtime** значения (не Build variables и не в GitHub):
+
+- `GOOGLE_CLIENT_ID` — Client ID из Google Cloud.
+- `GOOGLE_CLIENT_SECRET` — Client secret из Google Cloud, тип **Secret**.
+- `GOOGLE_REDIRECT_URI` — полный HTTPS-адрес callback, в точности как в Google Cloud.
+
+Никогда не публикуйте client secret в репозитории. Вход останется закрыт, пока все три значения не настроены. Первый успешный вход создаст таблицы игры и таблицу сессий в D1 идемпотентно через `db/standalone-schema.ts` (для этого не нужно давать сборке дополнительные права редактировать D1). Новая D1 не содержит аккаунтов или истории, созданных на прежнем хостинге. Cookie сессии хранит случайный токен; в базе хранятся только его хэш и данные сессии, сессия отзывная. Входящие заголовки ChatGPT на независимом Worker отбрасываются.
+
+Проверки: `npm test`; `npm run build`; `npx wrangler deploy --dry-run --config dist/server/wrangler.json`. Тест OAuth использует имитацию Google и D1, а не реальные учетные данные.
+
 ## Локальный запуск
 
 Требуется Node.js 22.13+ (рекомендуется актуальная LTS).
@@ -29,7 +54,7 @@ npm run dev
 
 Для тестирования: `node --import tsx tests/game.test.ts`. Для подготовки SQL и локальной БД см. раздел **Local D1 migrations** ниже. Актуальная миграция — `drizzle/0000_sloppy_siren.sql`.
 
-В разработке на loopback предусмотрена тестовая авторизация ChatGPT. В опубликованной версии идентификация обрабатывается защищённой инфраструктурой ChatGPT Sites. При самостоятельном публичном размещении нужно настроить собственную проверяемую авторизацию и защитить серверные маршруты; нельзя доверять заголовкам идентификации, присланным клиентом. Отдельный Google OAuth не реализован.
+В исходной версии на ChatGPT Sites используется встроенная авторизация. В самостоятельной версии на Cloudflare требуется настроить Google OAuth по инструкции выше. Клиентским заголовкам идентификации доверять нельзя; Worker очищает их до проверки сессии.
 
 Идентификатор исходного хостинг-проекта удалён из `.openai/hosting.json` при экспорте, чтобы не привязывать новые развёртывания к существующему сайту. Секреты, рабочая БД, пользовательские данные, зависимости и сгенерированные сборки не включены.
 
