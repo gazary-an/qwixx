@@ -72,23 +72,36 @@ try {
   assert.equal(signed.headers.get("oai-authenticated-user-id"),"google:123456");
   assert.equal(decodeURIComponent(signed.headers.get("oai-authenticated-user-full-name")!),"Анна");
   assert.notEqual(sql.prepare("SELECT token_hash FROM google_sessions").get()!.token_hash,pair.split("=")[1]);
+  // Reproduce the actual Vinext cache shim after the original transport was
+  // installed. The default wrapper still fails; the production adapter must
+  // call the captured transport directly with the correct receiver.
+  const { ensureFetchPatch } = await import("vinext/shims/fetch-cache");
+  const { oauthFetch } = await import("../worker/oauth-fetch");
+  ensureFetchPatch();
+  await assert.rejects(globalThis.fetch("https://oauth2.googleapis.com/token",{method:"POST"}));
+  const frameworkCallback = asResponse(await standaloneAuth(await callback(),env,oauthFetch));
+  assert.equal(frameworkCallback.status,303);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM google_sessions").get()!.count,2);
+  globalThis.fetch = originalFetch;
+  // Restore the simulated native transport for the remaining injected failures
+  // by using the production adapter, which retains the captured fake transport.
   console.warn = ()=>{}; // expected injected failures below
   fetchMode = "network";
-  const failure = asResponse(await standaloneAuth(await callback(), env));
+  const failure = asResponse(await standaloneAuth(await callback(), env,oauthFetch));
   assert.equal(failure.status,503);assert.match(await failure.text(),/AUTH-NETWORK/);
   fetchMode = "invalid-client";
-  const rejected = asResponse(await standaloneAuth(await callback(), env));
+  const rejected = asResponse(await standaloneAuth(await callback(), env,oauthFetch));
   const rejectedBody = await rejected.text();
   assert.equal(rejected.status,401);assert.match(rejectedBody,/AUTH-CLIENT/);assert.doesNotMatch(rejectedBody,/not for the UI/);
   fetchMode = "ok";
   const broken = {prepare(){throw new Error("private database details")}} as unknown as D1Database;
-  const dbFailure = asResponse(await standaloneAuth(await callback(),{...env,DB:broken}));
+  const dbFailure = asResponse(await standaloneAuth(await callback(),{...env,DB:broken},oauthFetch));
   const dbBody=await dbFailure.text();
   assert.equal(dbFailure.status,503);assert.match(dbBody,/AUTH-DB-SCHEMA/);assert.doesNotMatch(dbBody,/private database details/);
   const sessionBroken = {...db, batch:async()=>{throw new Error("private session details")}} as unknown as D1Database;
-  const sessionFailure = asResponse(await standaloneAuth(await callback(),{...env,DB:sessionBroken}));
+  const sessionFailure = asResponse(await standaloneAuth(await callback(),{...env,DB:sessionBroken},oauthFetch));
   assert.equal(sessionFailure.status,503);assert.match(await sessionFailure.text(),/AUTH-DB-SESSION/);
-  console.log("Fresh SQLite schema, real SQL session persistence, bound fetch and safe error diagnostics passed.");
+  console.log("Fresh SQLite schema, real SQL session persistence, actual Vinext fetch patch bypass and safe diagnostics passed.");
 } finally {
   globalThis.fetch = originalFetch;
   console.warn = originalWarn;

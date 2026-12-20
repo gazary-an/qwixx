@@ -1,12 +1,13 @@
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import { standaloneAuth } from "../lib/google-auth";
+import { oauthFetch } from "./oauth-fetch";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     if (typeof __CHUTIXX_STANDALONE__ !== "undefined" && __CHUTIXX_STANDALONE__) {
-      const result=await standaloneAuth(request,env);
+      const result=await standaloneAuth(request,env,oauthFetch);
       if(result instanceof Response)return result;
       return handler.fetch(result,env,ctx);
     }
