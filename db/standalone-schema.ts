@@ -11,5 +11,10 @@ export const standaloneSchema = [
   "CREATE INDEX IF NOT EXISTS google_sessions_expires ON google_sessions(expires_at)",
 ] as const;
 export async function initStandaloneDatabase(db: D1Database) {
-  await db.batch(standaloneSchema.map(sql => db.prepare(sql)));
+  // Execute DDL in order: finish each table before creating its index. This also
+  // makes recovery from a partially initialized database safe and repeatable.
+  for (const sql of standaloneSchema) {
+    const result = await db.prepare(sql).run();
+    if (!result.success) throw new Error("Database schema initialization failed");
+  }
 }

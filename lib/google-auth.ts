@@ -48,7 +48,9 @@ async function findSession(request:Request,db?:D1Database):Promise<Session|null>
  try{return await db.prepare("SELECT user_id,email,full_name FROM google_sessions WHERE token_hash=? AND expires_at>?").bind(await hashToken(token),Date.now()).first<Session>();}catch{return null;}
 }
 /** Return an auth response or a sanitized request with trusted internal identity. */
-export async function standaloneAuth(request:Request,env:AuthEnv,fetcher:typeof fetch=fetch):Promise<Request|Response>{
+// Keep the Worker global receiver attached when invoking the Web Fetch API.
+const workerFetch:typeof fetch=(input,init)=>globalThis.fetch(input,init);
+export async function standaloneAuth(request:Request,env:AuthEnv,fetcher:typeof fetch=workerFetch):Promise<Request|Response>{
  const url=new URL(request.url),path=url.pathname;
  const login=path==="/auth/google"||path==="/signin-with-chatgpt";
  const logout=path==="/auth/logout"||path==="/signout-with-chatgpt";
@@ -72,26 +74,47 @@ export async function standaloneAuth(request:Request,env:AuthEnv,fetcher:typeof 
   }
   const saved=parseOAuthState(request),code=url.searchParams.get("code");
   if(!saved||saved.state!==url.searchParams.get("state")||!code||code.length>4096||url.searchParams.has("error"))return errorResponse("Вход отменён или время подтверждения истекло. Начните вход снова.",400,true);
+  let stage:"google-token"|"google-profile"|"database-schema"|"database-session"="google-token";
   try{
-   const tokenResponse=await fetcher("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,client_id:conf.clientId,client_secret:conf.clientSecret,redirect_uri:conf.redirectUri,code_verifier:saved.verifier}),redirect:"error"});
-   if(!tokenResponse.ok)return errorResponse("Google не подтвердил вход. Попробуйте снова.",401,true);
+   const tokenResponse=await fetcher("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,client_id:conf.clientId,client_secret:conf.clientSecret,redirect_uri:conf.redirectUri,code_verifier:saved.verifier}).toString(),redirect:"error"});
+   if(!tokenResponse.ok){
+    // Only inspect known provider error codes; never display or log raw responses.
+    const failure=await tokenResponse.json().catch(()=>null) as {error?:unknown}|null;
+    if(failure?.error==="invalid_client")return errorResponse("Google отклонил данные приложения. Проверьте Client Secret в Cloudflare (AUTH-CLIENT).",401,true);
+    return errorResponse("Google не подтвердил вход. Начните вход снова (AUTH-TOKEN).",401,true);
+   }
    const token=await tokenResponse.json() as {access_token?:string,token_type?:string};
    if(typeof token.access_token!=="string"||!token.access_token||token.token_type?.toLowerCase()!=="bearer")return errorResponse("Google не подтвердил вход. Попробуйте снова.",401,true);
    // The access token was delivered directly by Google's token endpoint for our
    // verified authorization code; retrieve the identity from Google's HTTPS userinfo endpoint.
+   stage="google-profile";
    const profileResponse=await fetcher("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:`Bearer ${token.access_token}`},redirect:"error"});
    if(!profileResponse.ok)return errorResponse("Не удалось получить профиль Google.",401,true);
    const profile=await profileResponse.json() as {sub?:unknown,email?:unknown,email_verified?:unknown,name?:unknown};
    if(typeof profile.sub!=="string"||!/^[-_a-zA-Z0-9]{1,256}$/.test(profile.sub)||typeof profile.email!=="string"||!/^\S+@\S+$/.test(profile.email)||!/^[\x21-\x7e]{1,254}$/.test(profile.email)||profile.email_verified!==true)return errorResponse("Для игры нужен подтверждённый Google-аккаунт.",403,true);
    const name=typeof profile.name==="string"?profile.name.trim().slice(0,100):null;
+   stage="database-schema";
    await initStandaloneDatabase(conf.db);
+   stage="database-session";
    const session=randomToken(),old=readCookie(request,SESSION_COOKIE),now=Date.now();
    const statements=[conf.db.prepare("DELETE FROM google_sessions WHERE expires_at<=?").bind(now)];
    if(isToken(old))statements.push(conf.db.prepare("DELETE FROM google_sessions WHERE token_hash=?").bind(await hashToken(old)));
    statements.push(conf.db.prepare("INSERT INTO google_sessions(token_hash,user_id,email,full_name,expires_at) VALUES (?,?,?,?,?)").bind(await hashToken(session),"google:"+profile.sub,profile.email,name,now+SESSION_TTL*1000));
-   await conf.db.batch(statements);
+   const results=await conf.db.batch(statements);
+   if(results.some(result=>!result.success))throw new Error("Session write failed");
    return redirect(safeAuthReturn(saved.returnTo),[cookie(OAUTH_COOKIE,"",0),cookie(SESSION_COOKIE,session,SESSION_TTL)]);
-  }catch{return errorResponse("Не удалось войти. Проверьте подключение базы и попробуйте снова.",503,true);}
+  }catch{
+   // Do not log the exception itself: provider responses and D1 errors can contain
+   // sensitive request or identity data. These fixed stage codes are safe to share.
+   console.warn("Chutixx OAuth error:",stage);
+   const messages={
+    "google-token":"Не удалось связаться с Google для завершения входа (AUTH-NETWORK).",
+    "google-profile":"Не удалось получить профиль Google (AUTH-PROFILE).",
+    "database-schema":"Не удалось подготовить таблицы базы данных (AUTH-DB-SCHEMA).",
+    "database-session":"Не удалось сохранить сессию в базе данных (AUTH-DB-SESSION).",
+   };
+   return errorResponse(messages[stage],503,true);
+  }
  }
  // Mandatory boundary: never pass any incoming ChatGPT identity headers through.
  const headers=new Headers(request.headers);for(const key of Array.from(headers.keys()))if(key.toLowerCase().startsWith("oai-authenticated-user-"))headers.delete(key);
