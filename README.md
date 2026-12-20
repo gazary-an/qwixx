@@ -33,11 +33,9 @@
 
 После первого развёртывания возьмите HTTPS-адрес Worker (`https://qwixx.gazaryan95.workers.dev`). В Google Cloud Console создайте OAuth Client ID для Web application. Добавьте точный Authorized redirect URI: `https://qwixx.gazaryan95.workers.dev/auth/google/callback`. Для приложения в режиме Testing добавьте нужных пользователей в Test users. Для общего доступа настройте статус публикации согласно требованиям Google.
 
-В Cloudflare Worker → Settings → Variables and Secrets добавьте **runtime** значения (не Build variables и не в GitHub):
+Публичные значения `GOOGLE_CLIENT_ID` и `GOOGLE_REDIRECT_URI` уже заданы в `wrangler.jsonc` для текущего Worker. Client ID — идентификатор приложения, а не URL: без `https://` и завершающего `/`. Для другого развёртывания замените их соответствующими публичными параметрами.
 
-- `GOOGLE_CLIENT_ID` — Client ID из Google Cloud.
-- `GOOGLE_CLIENT_SECRET` — Client secret из Google Cloud, тип **Secret**.
-- `GOOGLE_REDIRECT_URI` — полный HTTPS-адрес callback, в точности как в Google Cloud.
+В Cloudflare Worker → Settings → Runtime variables and secrets добавьте только `GOOGLE_CLIENT_SECRET` — Client secret из Google Cloud, тип **Secret** (не Build variables и не в GitHub).
 
 Никогда не публикуйте client secret в репозитории. Вход останется закрыт, пока все три значения не настроены. Первый успешный вход создаст таблицы игры и таблицу сессий в D1 идемпотентно через `db/standalone-schema.ts` (для этого не нужно давать сборке дополнительные права редактировать D1). Новая D1 не содержит аккаунтов или истории, созданных на прежнем хостинге. Cookie сессии хранит случайный токен; в базе хранятся только его хэш и данные сессии, сессия отзывная. Входящие заголовки ChatGPT на независимом Worker отбрасываются.
 

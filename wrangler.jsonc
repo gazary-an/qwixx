@@ -6,6 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
+  "vars": {
+    "GOOGLE_CLIENT_ID": "937254917598-9i9ht3dp984v795gfnu29tldsc218ttp.apps.googleusercontent.com",
+    "GOOGLE_REDIRECT_URI": "https://qwixx.gazaryan95.workers.dev/auth/google/callback"
+  },
   "d1_databases": [
     {
       "binding": "DB",
