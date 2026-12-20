@@ -20,18 +20,18 @@
 
 ## Самостоятельное размещение в Cloudflare Workers
 
-Репозиторий настроен на независимый Worker `chutixx` и D1 `chutixx-db`. Идентификатор D1 указан в `wrangler.jsonc` (это не секрет). Сборка из репозитория без `.openai/hosting.json` `project_id` использует самостоятельную Google-авторизацию; существующая публикация ChatGPT Sites использует свою авторизацию отдельно.
+Репозиторий настроен на независимый Worker `qwixx` и D1 `chutixx-db`. Идентификатор D1 указан в `wrangler.jsonc` (это не секрет). Сборка из репозитория без `.openai/hosting.json` `project_id` использует самостоятельную Google-авторизацию; существующая публикация ChatGPT Sites использует свою авторизацию отдельно.
 
 В Cloudflare Workers & Pages подключите репозиторий `gazary-an/qwixx`, ветку `main`, со следующими настройками:
 
-- Project name: `chutixx`
+- Project name: `qwixx`
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy --config dist/server/wrangler.json`
 - Preview command: `npx wrangler preview --config dist/server/wrangler.json`
 
 Используйте Node.js 22.13+ (в репозитории `.node-version`). Конфигурация Cloudflare Vite плагина создаёт `dist/server/wrangler.json`; развёртывайте именно результат сборки.
 
-После первого развёртывания возьмите HTTPS-адрес Worker (`https://chutixx.<ваш-поддомен>.workers.dev`). В Google Cloud Console создайте OAuth Client ID для Web application. Добавьте точный Authorized redirect URI: `https://chutixx.<ваш-поддомен>.workers.dev/auth/google/callback`. Для приложения в режиме Testing добавьте нужных пользователей в Test users. Для общего доступа настройте статус публикации согласно требованиям Google.
+После первого развёртывания возьмите HTTPS-адрес Worker (`https://qwixx.gazaryan95.workers.dev`). В Google Cloud Console создайте OAuth Client ID для Web application. Добавьте точный Authorized redirect URI: `https://qwixx.gazaryan95.workers.dev/auth/google/callback`. Для приложения в режиме Testing добавьте нужных пользователей в Test users. Для общего доступа настройте статус публикации согласно требованиям Google.
 
 В Cloudflare Worker → Settings → Variables and Secrets добавьте **runtime** значения (не Build variables и не в GitHub):
 
